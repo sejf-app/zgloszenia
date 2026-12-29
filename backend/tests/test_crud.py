@@ -3,6 +3,10 @@
 from datetime import datetime
 
 import pytest
+from sqlalchemy import update
+
+from app.db import engine
+from app.models import Ticket
 
 VALID = {
     "title": "Pytanie o fakturę",
@@ -10,6 +14,15 @@ VALID = {
     "customer_name": "Anna Testowa",
     "customer_email": "anna.testowa@example.com",
 }
+
+
+@pytest.fixture
+def ai_ticket(add_ticket):
+    """Zgłoszenie z etykietami od AI. API nie pozwala wpisać „ai”, więc robimy to w bazie."""
+    ticket = add_ticket(category="awaria", priority="niski")
+    with engine.begin() as connection:
+        connection.execute(update(Ticket).values(classified_by="ai"))
+    return ticket
 
 
 def test_create_sets_defaults(client):
@@ -23,6 +36,11 @@ def test_create_sets_defaults(client):
     assert ticket["priority"] is None
     assert ticket["classified_by"] is None
     assert datetime.fromisoformat(ticket["created_at"]).tzinfo is not None
+
+
+@pytest.mark.parametrize("labels", [{"category": "awaria"}, {"priority": "niski"}])
+def test_create_with_labels_is_marked_as_human(add_ticket, labels):
+    assert add_ticket(**labels)["classified_by"] == "człowiek"
 
 
 def test_read(client, add_ticket):
@@ -45,30 +63,30 @@ def test_update_changes_only_given_fields(client, add_ticket):
     assert changed == ticket | {"status": "w toku", "updated_at": changed["updated_at"]}
 
 
-@pytest.mark.parametrize("change", [{"category": "pytanie"}, {"priority": "wysoki"}])
-def test_update_of_classification_is_marked_as_human(client, add_ticket, change):
-    ticket = add_ticket(category="awaria", priority="niski")
-
-    changed = client.patch(f"/api/tickets/{ticket['id']}", json=change).json()
+@pytest.mark.parametrize(
+    "change",
+    [{"category": "pytanie"}, {"priority": "wysoki"}, {"category": None}, {"priority": None}],
+)
+def test_update_of_classification_is_marked_as_human(client, ai_ticket, change):
+    changed = client.patch(f"/api/tickets/{ai_ticket['id']}", json=change).json()
 
     assert changed["classified_by"] == "człowiek"
 
 
-def test_same_classification_is_not_a_change(client, add_ticket):
-    ticket = add_ticket(category="awaria", priority="niski")
+def test_same_classification_is_not_a_change(client, ai_ticket):
+    same = {"category": "awaria", "priority": "niski", "status": "w toku"}
+    changed = client.patch(f"/api/tickets/{ai_ticket['id']}", json=same).json()
 
-    same = {"category": "awaria", "priority": "niski"}
-    changed = client.patch(f"/api/tickets/{ticket['id']}", json=same).json()
-
-    assert changed["classified_by"] is None
+    assert changed["classified_by"] == "ai"
 
 
-def test_category_can_be_cleared(client, add_ticket):
-    ticket = add_ticket(category="awaria")
-
-    changed = client.patch(f"/api/tickets/{ticket['id']}", json={"category": None}).json()
+def test_clearing_both_labels_clears_classified_by(client, ai_ticket):
+    empty = {"category": None, "priority": None}
+    changed = client.patch(f"/api/tickets/{ai_ticket['id']}", json=empty).json()
 
     assert changed["category"] is None
+    assert changed["priority"] is None
+    assert changed["classified_by"] is None
 
 
 def test_delete(client, add_ticket):

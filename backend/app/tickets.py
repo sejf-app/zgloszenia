@@ -77,8 +77,13 @@ def get_ticket(ticket_id: TicketId, session: SessionDep):
 
 @router.post("", summary="Nowe zgłoszenie", response_model=TicketRead, status_code=201)
 def create_ticket(data: TicketCreate, session: SessionDep):
-    """Dodaje zgłoszenie. Kategoria i priorytet mogą pozostać puste."""
+    """Dodaje zgłoszenie. Kategoria i priorytet mogą pozostać puste.
+
+    Podanie któregoś z nich ustawia classified_by = człowiek.
+    """
     ticket = Ticket(**data.model_dump())
+    if ticket.category or ticket.priority:
+        ticket.classified_by = "człowiek"
     session.add(ticket)
     session.commit()
     return ticket
@@ -88,12 +93,18 @@ def create_ticket(data: TicketCreate, session: SessionDep):
     "/{ticket_id}", summary="Zmiana zgłoszenia", response_model=TicketRead, responses=NOT_FOUND
 )
 def update_ticket(ticket_id: TicketId, data: TicketUpdate, session: SessionDep):
-    """Zmienia podane pola. Nowa kategoria lub priorytet ustawia classified_by = człowiek."""
+    """Zmienia tylko podane pola.
+
+    Zmiana kategorii lub priorytetu ustawia classified_by = człowiek.
+    Gdy oba pola są puste, classified_by też jest puste.
+    """
     ticket = find_ticket(session, ticket_id)
     old_classification = (ticket.category, ticket.priority)
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(ticket, field, value)
-    if (ticket.category, ticket.priority) != old_classification:
+    if not ticket.category and not ticket.priority:
+        ticket.classified_by = None
+    elif (ticket.category, ticket.priority) != old_classification:
         ticket.classified_by = "człowiek"
     session.commit()
     return ticket
