@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: zgloszenia
+      # To nie jest sekret: baza działa tylko lokalnie i nie wystawia portu na zewnątrz.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zgloszenia}
+      POSTGRES_DB: zgloszenia
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Adres 127.0.0.1 pomija tymczasowy serwer z pierwszej inicjalizacji bazy.
+      test: pg_isready -h 127.0.0.1 -U zgloszenia
+      interval: 2s
+      retries: 30
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://zgloszenia:${POSTGRES_PASSWORD:-zgloszenia}@db/zgloszenia
+    command: sh -c "python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Usługi z profilem test nie startują przy zwykłym docker compose up.
+  db-test:
+    image: postgres:18.7
+    profiles: [test]
+    environment:
+      POSTGRES_USER: zgloszenia
+      POSTGRES_PASSWORD: zgloszenia # to nie jest sekret, baza testowa żyje tylko w pamięci
+      POSTGRES_DB: zgloszenia_test
+    tmpfs: /var/lib/postgresql
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U zgloszenia
+      interval: 2s
+      retries: 30
+
+  test:
+    build: ./backend
+    profiles: [test]
+    environment:
+      DATABASE_URL: postgresql+psycopg://zgloszenia:zgloszenia@db-test/zgloszenia_test
+    command: pytest
+    depends_on:
+      db-test:
+        condition: service_healthy
+
+volumes:
+  db-data:
