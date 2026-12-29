@@ -16,6 +16,9 @@ router = APIRouter(prefix="/api/tickets", tags=["Zgłoszenia"])
 MAX_INTEGER = 2_147_483_647
 TicketId = Annotated[int, Path(ge=1, le=MAX_INTEGER)]
 
+# Opis odpowiedzi 404 widoczny w /docs.
+NOT_FOUND = {404: {"description": "Nie ma takiego zgłoszenia"}}
+
 
 def find_ticket(session: Session, ticket_id: int) -> Ticket:
     ticket = session.get(Ticket, ticket_id)
@@ -64,7 +67,9 @@ def list_tickets(
     return {"items": session.scalars(page).all(), "total": total}
 
 
-@router.get("/{ticket_id}", summary="Jedno zgłoszenie", response_model=TicketRead)
+@router.get(
+    "/{ticket_id}", summary="Jedno zgłoszenie", response_model=TicketRead, responses=NOT_FOUND
+)
 def get_ticket(ticket_id: TicketId, session: SessionDep):
     """Zwraca zgłoszenie o podanym id albo 404."""
     return find_ticket(session, ticket_id)
@@ -79,7 +84,9 @@ def create_ticket(data: TicketCreate, session: SessionDep):
     return ticket
 
 
-@router.patch("/{ticket_id}", summary="Zmiana zgłoszenia", response_model=TicketRead)
+@router.patch(
+    "/{ticket_id}", summary="Zmiana zgłoszenia", response_model=TicketRead, responses=NOT_FOUND
+)
 def update_ticket(ticket_id: TicketId, data: TicketUpdate, session: SessionDep):
     """Zmienia podane pola. Nowa kategoria lub priorytet ustawia classified_by = człowiek."""
     ticket = find_ticket(session, ticket_id)
@@ -92,7 +99,7 @@ def update_ticket(ticket_id: TicketId, data: TicketUpdate, session: SessionDep):
     return ticket
 
 
-@router.delete("/{ticket_id}", summary="Usunięcie zgłoszenia", status_code=204)
+@router.delete("/{ticket_id}", summary="Usunięcie zgłoszenia", status_code=204, responses=NOT_FOUND)
 def delete_ticket(ticket_id: TicketId, session: SessionDep) -> None:
     """Usuwa zgłoszenie na stałe."""
     session.delete(find_ticket(session, ticket_id))
