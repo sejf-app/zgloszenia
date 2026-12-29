@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@layer base {
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-blue-700;
+  }
+
+  /* Strona pod otwartym oknem dialogowym się nie przewija. */
+  html:has(dialog[open]) {
+    @apply overflow-hidden;
+  }
+}
+
+@layer components {
+  .control {
+    @apply block min-h-10.5 w-full rounded border border-zinc-500 bg-white px-3 py-2 aria-invalid:border-red-700;
+  }
+
+  .button {
+    @apply cursor-pointer rounded border border-zinc-500 bg-white px-4 py-2 font-medium hover:bg-zinc-100 disabled:cursor-default disabled:opacity-50;
+  }
+
+  .button-primary {
+    @apply border-blue-700 bg-blue-700 text-white hover:bg-blue-800;
+  }
+
+  .button-danger {
+    @apply border-red-700 text-red-700 hover:bg-red-50;
+  }
+}
