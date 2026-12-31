@@ -23,16 +23,16 @@ export function Dialog({ title, onClose, children }: Props) {
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className="m-auto w-[calc(100%-1rem)] max-w-2xl rounded bg-white p-4 text-zinc-900 backdrop:bg-black/50 sm:p-6"
+      className="panel ml-auto h-dvh max-h-none w-full max-w-xl overflow-y-auto bg-white p-5 text-slate-900 backdrop:bg-slate-900/40 sm:p-8"
       onCancel={(event) => {
         // Esc: okno zamyka React, a nie przeglądarka.
         event.preventDefault();
         onClose();
       }}
     >
-      <div className="mb-4 flex items-start justify-between gap-4">
+      <div className="mb-6 flex items-start justify-between gap-4">
         {/* tabIndex sprawia, że po otwarciu fokus trafia na tytuł okna. */}
-        <h2 id={titleId} tabIndex={-1} className="text-xl font-semibold outline-none">
+        <h2 id={titleId} tabIndex={-1} className="text-2xl leading-snug font-bold outline-none">
           {title}
         </h2>
         <button type="button" className="button" onClick={onClose}>

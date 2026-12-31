@@ -8,7 +8,7 @@ export type Category = (typeof CATEGORIES)[number];
 export type Priority = (typeof PRIORITIES)[number];
 export type Status = (typeof STATUSES)[number];
 
-/** Pola, które wypełnia użytkownik. */
+/** Pola, które może zmienić pracownik. */
 export interface TicketInput {
   title: string;
   description: string;
@@ -18,6 +18,12 @@ export interface TicketInput {
   priority: Priority | null;
   status: Status;
 }
+
+/** Pola, które wypełnia klient na stronie kontaktu. */
+export type ContactInput = Pick<
+  TicketInput,
+  "title" | "description" | "customer_name" | "customer_email"
+>;
 
 /** Całe zgłoszenie: pola użytkownika i to, co dopisuje backend. */
 export interface Ticket extends TicketInput {

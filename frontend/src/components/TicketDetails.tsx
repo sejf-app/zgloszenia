@@ -55,18 +55,18 @@ export function TicketDetails({ ticket, onClose, onDone }: Props) {
 
   return (
     <Dialog title={`Zgłoszenie nr ${ticket.id}`} onClose={onClose}>
-      <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-zinc-600">Dodano</dt>
+      <dl className="mb-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+        <dt className="text-slate-600">Dodano</dt>
         <dd>{formatDate(ticket.created_at)}</dd>
-        <dt className="text-zinc-600">Ostatnia zmiana</dt>
+        <dt className="text-slate-600">Ostatnia zmiana</dt>
         <dd>{formatDate(ticket.updated_at)}</dd>
-        <dt className="text-zinc-600">Sklasyfikował</dt>
+        <dt className="text-slate-600">Etykiety wybrał</dt>
         <dd>{ticket.classified_by ? CLASSIFIED_BY_LABELS[ticket.classified_by] : "brak"}</dd>
       </dl>
 
-      <TicketForm initial={initial} submitLabel="Zapisz zmiany" onSubmit={save} />
+      <TicketForm initial={initial} onSubmit={save} />
 
-      <div className="mt-6 border-t border-zinc-300 pt-4">
+      <div className="mt-6 border-t border-slate-300 pt-4">
         {confirming ? (
           <div className="flex flex-wrap items-center gap-3">
             <p>Usunąć to zgłoszenie? Tego nie da się cofnąć.</p>

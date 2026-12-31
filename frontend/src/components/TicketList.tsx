@@ -2,15 +2,15 @@ import type { ReactNode } from "react";
 
 import { formatDate } from "../formatDate";
 import { CLASSIFIED_BY_LABELS, type Ticket } from "../types";
+import { CategoryLabel, PriorityMark, StatusMark } from "./marks";
 
-const COLUMNS = ["Tytuł", "Klient", "Kategoria", "Priorytet", "Status", "Sklasyfikował", "Data"];
+const COLUMNS = ["Zgłoszenie", "Kategoria", "Wybrał", "Priorytet", "Status", "Dodano"];
 
-/** Komórka tabeli. Na wąskim ekranie nagłówki kolumn znikają, więc pokazuje własną etykietę. */
-function Cell({ label, children }: { label: string; children: ReactNode }) {
+/** Komórka tabeli. Pusta znika na wąskim ekranie, a czytnik ekranu słyszy w niej „brak”. */
+function Cell({ children }: { children: ReactNode }) {
   return (
-    <td className="lg:px-3 lg:py-3">
-      <span className="text-zinc-600 lg:hidden">{label}: </span>
-      {children ?? <span className="text-zinc-600">brak</span>}
+    <td className={`whitespace-nowrap lg:px-4 lg:py-3.5 lg:align-top ${children ? "" : "max-lg:hidden"}`}>
+      {children || <span className="sr-only">brak</span>}
     </td>
   );
 }
@@ -23,36 +23,45 @@ interface Props {
 /** Od szerokości lg zwykła tabela, poniżej każdy wiersz układa się w kartę. */
 export function TicketList({ tickets, onOpen }: Props) {
   return (
-    <table className="block w-full text-left text-sm lg:table">
-      <thead className="hidden border-b border-zinc-300 lg:table-header-group">
-        <tr>
+    <table className="block w-full rounded-sm bg-white text-left lg:table">
+      <thead className="hidden lg:table-header-group">
+        <tr className="border-b-2 border-slate-900">
           {COLUMNS.map((column) => (
-            <th key={column} scope="col" className="px-3 py-2 font-medium text-zinc-600">
+            <th key={column} scope="col" className="px-4 py-3 text-sm font-semibold">
               {column}
             </th>
           ))}
         </tr>
       </thead>
-      <tbody className="block divide-y divide-zinc-200 lg:table-row-group">
+      <tbody className="block divide-y divide-slate-200 lg:table-row-group">
         {tickets.map((ticket) => (
-          <tr key={ticket.id} className="grid grid-cols-2 gap-x-4 gap-y-1 py-3 lg:table-row">
-            <td className="col-span-2 wrap-anywhere lg:px-3 lg:py-3">
+          <tr
+            key={ticket.id}
+            className={`relative flex flex-wrap items-center gap-x-5 gap-y-2 p-4 hover:bg-sky-50 lg:table-row ${
+              ticket.status === "zamknięte" ? "text-slate-600" : "text-slate-900"
+            }`}
+          >
+            <td className="w-full wrap-anywhere lg:w-1/2 lg:px-4 lg:py-3.5">
+              {/* Przycisk rozciąga się na cały wiersz, więc można kliknąć w dowolne miejsce. */}
               <button
                 type="button"
-                className="cursor-pointer text-left text-base font-medium text-blue-800 underline underline-offset-2 lg:text-sm"
+                className="cursor-pointer text-left text-lg leading-snug font-semibold after:absolute after:inset-0"
                 onClick={() => onOpen(ticket)}
               >
                 {ticket.title}
               </button>
+              <p className="mt-0.5 line-clamp-1 text-slate-600">{ticket.description}</p>
+              <p className="mt-1 text-sm text-slate-600">{ticket.customer_name}</p>
             </td>
-            <td className="col-span-2 wrap-anywhere lg:px-3 lg:py-3">{ticket.customer_name}</td>
-            <Cell label="Kategoria">{ticket.category}</Cell>
-            <Cell label="Priorytet">{ticket.priority}</Cell>
-            <Cell label="Status">{ticket.status}</Cell>
-            <Cell label="Sklasyfikował">
-              {ticket.classified_by && CLASSIFIED_BY_LABELS[ticket.classified_by]}
+            <Cell>
+              <CategoryLabel ticket={ticket} />
             </Cell>
-            <td className="col-span-2 text-zinc-600 lg:px-3 lg:py-3 lg:whitespace-nowrap">
+            <Cell>{ticket.classified_by && CLASSIFIED_BY_LABELS[ticket.classified_by]}</Cell>
+            <Cell>{ticket.priority && <PriorityMark priority={ticket.priority} />}</Cell>
+            <Cell>
+              <StatusMark status={ticket.status} />
+            </Cell>
+            <td className="w-full text-sm lg:w-auto text-slate-600 lg:px-4 lg:py-3.5 lg:align-top lg:leading-6 lg:whitespace-nowrap">
               {formatDate(ticket.created_at)}
             </td>
           </tr>

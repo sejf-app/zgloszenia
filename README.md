@@ -1,10 +1,21 @@
 # Zgłoszenia
 
-Mała aplikacja lokalna do rejestrowania zgłoszeń klientów: strona (React), API (FastAPI)
-i baza PostgreSQL ze 150 przykładowymi zgłoszeniami. Wszystkie dane są fikcyjne.
+Mała aplikacja lokalna do obsługi zgłoszeń klientów: dwie strony (React), API (FastAPI)
+i baza PostgreSQL ze 150 przykładowymi zgłoszeniami. Sklep Kredens i wszystkie dane są zmyślone.
 Kategorię i priorytet nowego zgłoszenia może dobrać model AI. Projekt powstał z pomocą Claude Code.
 
-![Lista zgłoszeń z filtrami](docs/lista.png)
+**Strona dla klientów**, http://localhost:8080/kontakt. Klient wysyła formularz i dostaje numer
+zgłoszenia.
+
+![Formularz kontaktowy sklepu Kredens](docs/kontakt.png)
+
+**Skrzynka firmy**, http://localhost:8080. Pracownik przegląda, filtruje, zmienia i usuwa zgłoszenia.
+Nowe przychodzą tylko z formularza albo przez API.
+
+![Skrzynka zgłoszeń z filtrami](docs/lista.png)
+
+Ramka wokół kategorii mówi, kto wybrał etykiety: przerywana to AI, ciągła to człowiek. Gdy pracownik
+zmieni kategorię lub priorytet, ramka robi się ciągła. To samo jest słowami w kolumnie „Wybrał”.
 
 ## Uruchomienie
 
@@ -14,7 +25,8 @@ Potrzebny jest tylko Docker.
 docker compose up --build
 ```
 
-- Strona: http://localhost:8080
+- Strona dla klientów: http://localhost:8080/kontakt
+- Skrzynka firmy: http://localhost:8080
 - Dokumentacja i ręczne próbowanie API: http://localhost:8000/docs
 
 Przykładowe dane ładują się tylko do pustej tabeli. Powrót do stanu początkowego (kasuje wszystkie
@@ -26,7 +38,8 @@ docker compose down --volumes
 
 ## Klasyfikacja przez AI
 
-Klucz jest opcjonalny. Bez niego wszystko działa, a kategorię i priorytet wybiera człowiek.
+Klucz jest opcjonalny. Bez niego wszystko działa, a kategorię i priorytet wybiera pracownik
+w skrzynce.
 
 1. Załóż klucz na https://openrouter.ai/settings/keys.
 2. Skopiuj plik z ustawieniami i wpisz klucz w `OPENROUTER_API_KEY`:
@@ -38,6 +51,7 @@ Klucz jest opcjonalny. Bez niego wszystko działa, a kategorię i priorytet wybi
 3. Uruchom aplikację ponownie poleceniem `docker compose up --build`.
 
 **Kiedy pytamy model.** Tylko przy dodawaniu zgłoszenia, gdy i kategoria, i priorytet są puste.
+Formularz dla klientów nie ma tych pól, więc pytamy przy każdym zgłoszeniu z tej strony.
 
 **Co wysyłamy.** Tytuł, opis i stałą instrukcję z `backend/app/classifier.py`. Imienia, nazwiska
 i e-maila z formularza nie wysyłamy, ale jeśli klient wpisze takie dane w tytule lub opisie, trafią
@@ -45,8 +59,9 @@ do modelu razem z tekstem. Zapytania idą tylko do dostawców, którzy według O
 ich treści.
 
 **Co przy awarii.** Gdy brakuje klucza, model nie odpowie w 10 sekund, zwróci błąd albo wartość spoza
-listy, zgłoszenie zostaje zapisane bez etykiet, a strona prosi o ręczny wybór. Rodzaj błędu, bez
-treści zgłoszenia, pokazuje `docker compose logs api`.
+listy, zgłoszenie zostaje zapisane bez etykiet. Klient i tak dostaje numer, a w skrzynce widać
+„bez kategorii” i pracownik wybiera etykiety sam. Rodzaj błędu, bez treści zgłoszenia, pokazuje
+`docker compose logs api`.
 
 ### Porównanie modeli
 
@@ -191,10 +206,11 @@ Bez klucza `category`, `priority` i `classified_by` mają wartość `null`.
 ## Świadomie pominięte
 
 - **Logowanie i uprawnienia.** Potrzebne, gdy z aplikacji korzysta więcej niż jedna osoba albo trafiają
-  do niej prawdziwe dane klientów. Teraz porty są dostępne tylko z Twojego komputera (127.0.0.1).
+  do niej prawdziwe dane klientów. Teraz porty są dostępne tylko z Twojego komputera (127.0.0.1), ale
+  skrzynkę może otworzyć każdy, kto ma do niego dostęp, bo nie ma logowania.
 - **HTTPS.** Potrzebny, gdy aplikacja jest dostępna przez sieć.
 - **Migracje.** Potrzebne, gdy w bazie są dane, których nie wolno skasować przy zmianie kolumn.
-- **Kolejka do AI.** Potrzebna, gdy zgłoszeń przychodzi wiele naraz, użytkownik nie może czekać
+- **Kolejka do AI.** Potrzebna, gdy zgłoszeń przychodzi wiele naraz, klient nie może czekać
   na model albo nieudane próby trzeba ponawiać.
 
 ## Znane ograniczenia
@@ -240,9 +256,10 @@ docker compose --profile test down
 ## Struktura
 
 ```
-backend/app/      kod API, klasyfikator i skrypty
-backend/data/     przykładowe zgłoszenia
-backend/tests/    testy API
-frontend/src/     kod strony
-frontend/tests/   testy w przeglądarce
+backend/app/            kod API, klasyfikator i skrypty
+backend/data/           przykładowe zgłoszenia
+backend/tests/          testy API
+frontend/src/           skrzynka firmy i wspólny kod
+frontend/src/contact/   strona dla klientów
+frontend/tests/         testy w przeglądarce
 ```
