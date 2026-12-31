@@ -55,8 +55,17 @@ export function useTickets() {
 
   /** Nowy obiekt o tej samej treści wystarczy, żeby efekt pobrał listę jeszcze raz. */
   function refresh() {
-    setQuery({ ...query });
+    setQuery((current) => ({ ...current }));
   }
+
+  // Po powrocie na tę kartę przeglądarki pokazujemy zgłoszenia, które przyszły w międzyczasie.
+  useEffect(() => {
+    function refreshWhenVisible() {
+      if (document.visibilityState === "visible") refresh();
+    }
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => document.removeEventListener("visibilitychange", refreshWhenVisible);
+  }, []);
 
   return { query, setQuery, refresh, result, loading, error };
 }

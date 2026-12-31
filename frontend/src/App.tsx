@@ -2,43 +2,44 @@ import { useState } from "react";
 
 import { PAGE_SIZE } from "./api";
 import { Filters } from "./components/Filters";
-import { NewTicket } from "./components/NewTicket";
 import { Pagination } from "./components/Pagination";
 import { TicketDetails } from "./components/TicketDetails";
 import { TicketList } from "./components/TicketList";
 import type { Ticket } from "./types";
 import { useTickets } from "./useTickets";
 
+/** Skrzynka firmy. Nowe zgłoszenia przychodzą ze strony dla klientów, /kontakt. */
 export function App() {
   const { query, setQuery, refresh, result, loading, error } = useTickets();
-  // Otwarte okno: "new" to formularz dodawania, zgłoszenie to jego szczegóły, null to brak okna.
-  const [opened, setOpened] = useState<Ticket | "new" | null>(null);
+  const [opened, setOpened] = useState<Ticket | null>(null);
   const [message, setMessage] = useState("");
 
-  function open(target: Ticket | "new") {
+  function open(ticket: Ticket) {
     setMessage("");
-    setOpened(target);
+    setOpened(ticket);
   }
 
   /** Po udanym zapisie lub usunięciu: zamknij okno, powiedz co się stało, odśwież listę. */
-  function finish(done: Ticket | "new", text: string) {
-    // Dodawanie czeka na AI. Jeśli w tym czasie otwarto inne okno, zostaje ono otwarte.
-    setOpened((current) => (current === done ? null : current));
+  function finish(text: string) {
+    setOpened(null);
     setMessage(text);
     refresh();
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Zgłoszenia</h1>
-        <button type="button" className="button button-primary" onClick={() => open("new")}>
-          Nowe zgłoszenie
-        </button>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Skrzynka zgłoszeń</h1>
+        <a href="/kontakt" target="_blank" className="font-semibold underline underline-offset-4">
+          Strona dla klientów
+        </a>
       </header>
 
       {/* Element jest zawsze na stronie, żeby czytnik ekranu zauważył zmianę treści. */}
-      <p role="status" className="text-green-800 empty:hidden">
+      <p
+        role="status"
+        className="rounded-sm bg-slate-900 px-4 py-3 font-semibold text-white empty:hidden"
+      >
         {message}
       </p>
 
@@ -53,7 +54,7 @@ export function App() {
         </div>
       ) : (
         <>
-          <p role="status" className="text-sm text-zinc-600">
+          <p role="status" className="text-slate-600">
             {loading || !result ? "Ładowanie zgłoszeń…" : `Liczba wyników: ${result.total}`}
           </p>
           {result && result.total === 0 && !loading && (
@@ -73,15 +74,8 @@ export function App() {
         </>
       )}
 
-      {opened === "new" && (
-        <NewTicket onClose={() => setOpened(null)} onDone={(text) => finish("new", text)} />
-      )}
-      {opened !== null && opened !== "new" && (
-        <TicketDetails
-          ticket={opened}
-          onClose={() => setOpened(null)}
-          onDone={(text) => finish(opened, text)}
-        />
+      {opened && (
+        <TicketDetails ticket={opened} onClose={() => setOpened(null)} onDone={finish} />
       )}
     </main>
   );

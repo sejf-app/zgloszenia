@@ -1,6 +1,13 @@
 /** Wszystkie wywołania API i zamiana błędów na polskie komunikaty. */
 
-import type { FieldErrors, Ticket, TicketInput, TicketPage, TicketQuery } from "./types";
+import type {
+  ContactInput,
+  FieldErrors,
+  Ticket,
+  TicketInput,
+  TicketPage,
+  TicketQuery,
+} from "./types";
 
 export const PAGE_SIZE = 20;
 
@@ -71,7 +78,7 @@ export async function listTickets(query: TicketQuery, signal: AbortSignal): Prom
   return response.json();
 }
 
-export async function createTicket(ticket: TicketInput): Promise<Ticket> {
+export async function createTicket(ticket: ContactInput): Promise<Ticket> {
   const response = await sendJson("", "POST", ticket);
   return response.json();
 }

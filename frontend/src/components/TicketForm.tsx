@@ -6,14 +6,11 @@ import { SelectField, TextField, toOptions } from "./fields";
 
 interface Props {
   initial: TicketInput;
-  submitLabel: string;
-  /** Nowe zgłoszenie nie ma jeszcze statusu do zmiany, za to puste etykiety dobierze AI. */
-  isNew?: boolean;
   onSubmit: (values: TicketInput) => Promise<void>;
 }
 
-/** Wspólny formularz dodawania i edycji. Dane sprawdza API, tu tylko pokazujemy jego błędy. */
-export function TicketForm({ initial, submitLabel, isNew, onSubmit }: Props) {
+/** Edycja zgłoszenia. Dane sprawdza API, tu tylko pokazujemy jego błędy. */
+export function TicketForm({ initial, onSubmit }: Props) {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -88,18 +85,14 @@ export function TicketForm({ initial, submitLabel, isNew, onSubmit }: Props) {
           options={[["", "brak"], ...toOptions(PRIORITIES)]}
           onChange={(priority) => change({ priority: priority || null })}
         />
-        {isNew ? (
-          <p className="text-sm text-zinc-600 sm:col-span-2">Zostaw puste, a dobierze je AI</p>
-        ) : (
-          <SelectField
-            label="Status"
-            name="status"
-            value={values.status}
-            error={errors.status}
-            options={toOptions(STATUSES)}
-            onChange={(status) => change({ status })}
-          />
-        )}
+        <SelectField
+          label="Status"
+          name="status"
+          value={values.status}
+          error={errors.status}
+          options={toOptions(STATUSES)}
+          onChange={(status) => change({ status })}
+        />
       </div>
       {message && (
         <p role="alert" className="text-red-700">
@@ -107,7 +100,7 @@ export function TicketForm({ initial, submitLabel, isNew, onSubmit }: Props) {
         </p>
       )}
       <button type="submit" className="button button-primary" disabled={saving}>
-        {saving ? "Zapisywanie…" : submitLabel}
+        {saving ? "Zapisywanie…" : "Zapisz zmiany"}
       </button>
     </form>
   );

@@ -51,90 +51,71 @@ function listedTitles(page: Page) {
   return page.getByRole("table").getByRole("button");
 }
 
-test("dodaje zgłoszenie i znajduje je wyszukiwarką", async ({ page }) => {
-  await page.getByRole("button", { name: "Nowe zgłoszenie" }).click();
-  const dialog = page.getByRole("dialog", { name: "Nowe zgłoszenie" });
-  await dialog.getByLabel("Tytuł").fill("Nie działa skaner");
-  await dialog.getByLabel("Opis").fill(`Skaner nie reaguje. ${marker}`);
-  await dialog.getByLabel("Imię i nazwisko").fill("Anna Testowa");
-  await dialog.getByLabel("E-mail").fill("anna.testowa@example.com");
-  await dialog.getByLabel("Kategoria").selectOption("awaria");
-  await dialog.getByRole("button", { name: "Dodaj zgłoszenie" }).click();
+test("klient wysyła formularz, a zgłoszenie trafia do skrzynki", async ({ page }) => {
+  await page.goto("/kontakt");
+  await page.getByLabel("Czego dotyczy zgłoszenie?").fill("Nie działa skaner");
+  await page.getByLabel("Opisz, co się stało").fill(`Skaner nie reaguje. ${marker}`);
+  await page.getByLabel("Imię i nazwisko").fill("Anna Testowa");
+  await page.getByLabel("E-mail").fill("anna.testowa@example.com");
+  await page.getByRole("button", { name: "Wyślij zgłoszenie" }).click();
+  await expect(page.getByRole("heading", { name: "Mamy Twoje zgłoszenie" })).toBeVisible();
 
-  await expect(page.getByText(/^Dodano zgłoszenie nr \d+\.$/)).toBeVisible();
-  await expect(dialog).toBeHidden();
+  await page.goto("/");
   await searchForMarker(page, 1);
   const row = page.getByRole("row", { name: "Nie działa skaner" });
   await expect(row).toContainText("Anna Testowa");
-  await expect(row).toContainText("awaria");
-  await expect(row).toContainText("człowiek");
+  // Testowe API nie ma klucza do modelu, więc zgłoszenie czeka na ręczny wybór.
+  await expect(row).toContainText("bez kategorii");
 });
 
-/** Wypełnia formularz bez kategorii i priorytetu, sprawdza podpowiedź i wysyła. */
-async function addWithoutLabels(page: Page) {
-  await page.getByRole("button", { name: "Nowe zgłoszenie" }).click();
-  const dialog = page.getByRole("dialog", { name: "Nowe zgłoszenie" });
-  await expect(dialog.getByText("Zostaw puste, a dobierze je AI")).toBeVisible();
-  await dialog.getByLabel("Tytuł").fill("Nie działa skaner");
-  await dialog.getByLabel("Opis").fill(`Skaner nie reaguje. ${marker}`);
-  await dialog.getByLabel("Imię i nazwisko").fill("Anna Testowa");
-  await dialog.getByLabel("E-mail").fill("anna.testowa@example.com");
-  await dialog.getByRole("button", { name: "Dodaj zgłoszenie" }).click();
-}
+test("formularz pokazuje błąd przy polu i nie kasuje tekstu", async ({ page }) => {
+  await page.goto("/kontakt");
+  await page.getByLabel("Czego dotyczy zgłoszenie?").fill("Mój temat");
+  await page.getByLabel("E-mail").fill("to nie jest adres");
+  await page.getByRole("button", { name: "Wyślij zgłoszenie" }).click();
 
-test("bez klucza AI prosi o ręczny wybór etykiet", async ({ page }) => {
-  await addWithoutLabels(page);
+  await expect(page.getByLabel("E-mail")).toHaveAccessibleDescription(
+    "Podaj adres w formacie nazwa@example.com.",
+  );
+  await expect(page.getByLabel("Opisz, co się stało")).toHaveAccessibleDescription(
+    "To pole jest wymagane.",
+  );
+  await expect(page.getByLabel("Czego dotyczy zgłoszenie?")).toHaveAccessibleDescription("");
+  await expect(page.getByLabel("Czego dotyczy zgłoszenie?")).toHaveValue("Mój temat");
+  await expect(page.getByLabel("E-mail")).toHaveValue("to nie jest adres");
 
-  await expect(
-    page.getByText(
-      /^Dodano zgłoszenie nr \d+\. Nie udało się go sklasyfikować, wybierz kategorię i priorytet ręcznie\.$/,
-    ),
-  ).toBeVisible();
+  // Chrome sam wpisuje do konsoli każdą odpowiedź 422, tutaj jest ona zamierzona.
+  expect(consoleErrors).toEqual([expect.stringContaining("422")]);
+  consoleErrors = [];
 });
 
-test("mówi, co wybrało AI, i pokazuje AI na liście", async ({ page }) => {
-  // Testowe API nie ma klucza, więc etykiety od AI dopisujemy do jego odpowiedzi.
-  const aiLabels = { category: "płatności", priority: "wysoki", classified_by: "ai" };
-  await page.route("**/api/tickets", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), ...aiLabels } });
-  });
+test("lista mówi, czy etykiety wybrało AI, czy człowiek", async ({ page, request }) => {
+  await addTicket(request, { title: "Od człowieka", category: "awaria" });
+  await addTicket(request, { title: "Od AI", category: "płatności" });
+  // Testowe API nie ma klucza, więc podpis AI dopisujemy do jego odpowiedzi.
   await page.route("**/api/tickets?*", async (route) => {
     const response = await route.fetch();
     const { items, total } = (await response.json()) as TicketPage;
-    const labeled = items.map((ticket) => ({ ...ticket, ...aiLabels }));
-    await route.fulfill({ response, json: { items: labeled, total } });
+    const signed = items.map((ticket) =>
+      ticket.title === "Od AI" ? { ...ticket, classified_by: "ai" } : ticket,
+    );
+    await route.fulfill({ response, json: { items: signed, total } });
   });
+  await searchForMarker(page, 2);
 
-  await addWithoutLabels(page);
-
-  await expect(
-    page.getByText(
-      /^Dodano zgłoszenie nr \d+\. AI wybrało: kategoria płatności, priorytet wysoki\.$/,
-    ),
-  ).toBeVisible();
-  await searchForMarker(page, 1);
-  const row = page.getByRole("row", { name: "Nie działa skaner" });
-  await expect(row.getByRole("cell", { name: "AI", exact: true })).toBeVisible();
+  const cell = (title: string, name: string) =>
+    page.getByRole("row", { name: title }).getByRole("cell", { name, exact: true });
+  await expect(cell("Od AI", "AI")).toBeVisible();
+  await expect(cell("Od człowieka", "człowiek")).toBeVisible();
 });
 
-test("spóźniona odpowiedź na dodanie nie zamyka innego okna", async ({ page, request }) => {
-  await addTicket(request, { title: "Właśnie czytane" });
-  await searchForMarker(page, 1);
-  let answer = () => {};
-  const waiting = new Promise<void>((resolve) => (answer = resolve));
-  await page.route("**/api/tickets", async (route) => {
-    await waiting;
-    await route.continue();
-  });
+test("po powrocie na kartę skrzynka pokazuje nowe zgłoszenia", async ({ page, request }) => {
+  await searchForMarker(page, 0);
+  await addTicket(request, { title: "Przyszło w międzyczasie" });
 
-  await addWithoutLabels(page);
-  await page.getByRole("button", { name: "Zamknij" }).click();
-  await page.getByRole("button", { name: "Właśnie czytane" }).click();
-  answer();
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
-  await expect(page.getByText(/^Dodano zgłoszenie nr \d+\./)).toBeVisible();
-  await expect(page.getByRole("dialog").getByLabel("Tytuł")).toHaveValue("Właśnie czytane");
+  await expect(listedTitles(page)).toHaveText(["Przyszło w międzyczasie"]);
 });
 
 test("łączy dwa filtry naraz, a Wyczyść je usuwa", async ({ page, request }) => {
@@ -214,26 +195,6 @@ test("zmienia status i wysyła tylko zmienione pole", async ({ page, request }) 
 
   expect((await patch).postDataJSON()).toEqual({ status: "zamknięte" });
   await expect(page.getByRole("row", { name: "Do zamknięcia" })).toContainText("zamknięte");
-});
-
-test("pokazuje błąd walidacji przy polu i nie kasuje tekstu", async ({ page }) => {
-  await page.getByRole("button", { name: "Nowe zgłoszenie" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Tytuł").fill("Mój tytuł");
-  await dialog.getByLabel("E-mail").fill("to nie jest adres");
-  await dialog.getByRole("button", { name: "Dodaj zgłoszenie" }).click();
-
-  await expect(dialog.getByLabel("E-mail")).toHaveAccessibleDescription(
-    "Podaj adres w formacie nazwa@example.com.",
-  );
-  await expect(dialog.getByLabel("Opis")).toHaveAccessibleDescription("To pole jest wymagane.");
-  await expect(dialog.getByLabel("Tytuł")).toHaveAccessibleDescription("");
-  await expect(dialog.getByLabel("Tytuł")).toHaveValue("Mój tytuł");
-  await expect(dialog.getByLabel("E-mail")).toHaveValue("to nie jest adres");
-
-  // Chrome sam wpisuje do konsoli każdą odpowiedź 422, tutaj jest ona zamierzona.
-  expect(consoleErrors).toEqual([expect.stringContaining("422")]);
-  consoleErrors = [];
 });
 
 test("usuwa zgłoszenie dopiero po potwierdzeniu", async ({ page, request }) => {
