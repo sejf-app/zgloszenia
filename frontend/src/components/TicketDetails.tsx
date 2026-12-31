@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { ApiError, deleteTicket, updateTicket } from "../api";
 import { formatDate } from "../formatDate";
-import type { Ticket, TicketInput } from "../types";
+import { CLASSIFIED_BY_LABELS, type Ticket, type TicketInput } from "../types";
 import { Dialog } from "./Dialog";
 import { TicketForm } from "./TicketForm";
 
@@ -61,10 +61,10 @@ export function TicketDetails({ ticket, onClose, onDone }: Props) {
         <dt className="text-zinc-600">Ostatnia zmiana</dt>
         <dd>{formatDate(ticket.updated_at)}</dd>
         <dt className="text-zinc-600">Sklasyfikował</dt>
-        <dd>{ticket.classified_by ?? "brak"}</dd>
+        <dd>{ticket.classified_by ? CLASSIFIED_BY_LABELS[ticket.classified_by] : "brak"}</dd>
       </dl>
 
-      <TicketForm initial={initial} submitLabel="Zapisz zmiany" showStatus onSubmit={save} />
+      <TicketForm initial={initial} submitLabel="Zapisz zmiany" onSubmit={save} />
 
       <div className="mt-6 border-t border-zinc-300 pt-4">
         {confirming ? (

@@ -3,9 +3,10 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.classifier import classify
 from app.db import SessionDep
 from app.models import Category, Priority, Status, Ticket
 from app.schemas import NO_NUL, TicketCreate, TicketPage, TicketRead, TicketUpdate
@@ -75,18 +76,46 @@ def get_ticket(ticket_id: TicketId, session: SessionDep):
     return find_ticket(session, ticket_id)
 
 
-@router.post("", summary="Nowe zgłoszenie", response_model=TicketRead, status_code=201)
+@router.post(
+    "",
+    summary="Nowe zgłoszenie",
+    response_model=TicketRead,
+    status_code=201,
+    responses=NOT_FOUND,
+)
 def create_ticket(data: TicketCreate, session: SessionDep):
-    """Dodaje zgłoszenie. Kategoria i priorytet mogą pozostać puste.
+    """Dodaje zgłoszenie. Kategorię i priorytet podaje człowiek albo dobiera je AI.
 
-    Podanie któregoś z nich ustawia classified_by = człowiek.
+    Podanie któregoś z nich ustawia classified_by = człowiek i AI nie jest pytane.
+    Gdy AI zawiedzie, zgłoszenie i tak jest zapisane, a oba pola zostają puste.
     """
     ticket = Ticket(**data.model_dump())
-    if ticket.category or ticket.priority:
+    labels_given = data.category is not None or data.priority is not None
+    if labels_given:
         ticket.classified_by = "człowiek"
     session.add(ticket)
+    # flush nadaje id przed commitem. Odczyt ticket.id po commicie otworzyłby nową transakcję.
+    session.flush()
+    ticket_id = ticket.id
     session.commit()
-    return ticket
+
+    if not labels_given:
+        add_ai_labels(session, ticket_id, data)
+    # Zgłoszenie mogło zniknąć podczas czekania na model, wtedy odpowiedzią jest 404.
+    return find_ticket(session, ticket_id)
+
+
+def add_ai_labels(session: Session, ticket_id: int, data: TicketCreate) -> None:
+    """Pyta model i zapisuje jego etykiety, o ile nikt nie wpisał ich w tym czasie."""
+    labels = classify(data.title, data.description)
+    if labels is None:
+        return
+    session.execute(
+        update(Ticket)
+        .where(Ticket.id == ticket_id, Ticket.category.is_(None), Ticket.priority.is_(None))
+        .values(category=labels.category, priority=labels.priority, classified_by="ai")
+    )
+    session.commit()
 
 
 @router.patch(

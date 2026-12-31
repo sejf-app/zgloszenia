@@ -7,13 +7,13 @@ import { SelectField, TextField, toOptions } from "./fields";
 interface Props {
   initial: TicketInput;
   submitLabel: string;
-  /** Status ma sens dopiero przy istniejącym zgłoszeniu. */
-  showStatus?: boolean;
+  /** Nowe zgłoszenie nie ma jeszcze statusu do zmiany, za to puste etykiety dobierze AI. */
+  isNew?: boolean;
   onSubmit: (values: TicketInput) => Promise<void>;
 }
 
 /** Wspólny formularz dodawania i edycji. Dane sprawdza API, tu tylko pokazujemy jego błędy. */
-export function TicketForm({ initial, submitLabel, showStatus, onSubmit }: Props) {
+export function TicketForm({ initial, submitLabel, isNew, onSubmit }: Props) {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -88,7 +88,9 @@ export function TicketForm({ initial, submitLabel, showStatus, onSubmit }: Props
           options={[["", "brak"], ...toOptions(PRIORITIES)]}
           onChange={(priority) => change({ priority: priority || null })}
         />
-        {showStatus && (
+        {isNew ? (
+          <p className="text-sm text-zinc-600 sm:col-span-2">Zostaw puste, a dobierze je AI</p>
+        ) : (
           <SelectField
             label="Status"
             name="status"

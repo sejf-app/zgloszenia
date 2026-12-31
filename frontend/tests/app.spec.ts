@@ -61,13 +61,80 @@ test("dodaje zgłoszenie i znajduje je wyszukiwarką", async ({ page }) => {
   await dialog.getByLabel("Kategoria").selectOption("awaria");
   await dialog.getByRole("button", { name: "Dodaj zgłoszenie" }).click();
 
-  await expect(page.getByText(/Dodano zgłoszenie nr \d+/)).toBeVisible();
+  await expect(page.getByText(/^Dodano zgłoszenie nr \d+\.$/)).toBeVisible();
   await expect(dialog).toBeHidden();
   await searchForMarker(page, 1);
   const row = page.getByRole("row", { name: "Nie działa skaner" });
   await expect(row).toContainText("Anna Testowa");
   await expect(row).toContainText("awaria");
   await expect(row).toContainText("człowiek");
+});
+
+/** Wypełnia formularz bez kategorii i priorytetu, sprawdza podpowiedź i wysyła. */
+async function addWithoutLabels(page: Page) {
+  await page.getByRole("button", { name: "Nowe zgłoszenie" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nowe zgłoszenie" });
+  await expect(dialog.getByText("Zostaw puste, a dobierze je AI")).toBeVisible();
+  await dialog.getByLabel("Tytuł").fill("Nie działa skaner");
+  await dialog.getByLabel("Opis").fill(`Skaner nie reaguje. ${marker}`);
+  await dialog.getByLabel("Imię i nazwisko").fill("Anna Testowa");
+  await dialog.getByLabel("E-mail").fill("anna.testowa@example.com");
+  await dialog.getByRole("button", { name: "Dodaj zgłoszenie" }).click();
+}
+
+test("bez klucza AI prosi o ręczny wybór etykiet", async ({ page }) => {
+  await addWithoutLabels(page);
+
+  await expect(
+    page.getByText(
+      /^Dodano zgłoszenie nr \d+\. Nie udało się go sklasyfikować, wybierz kategorię i priorytet ręcznie\.$/,
+    ),
+  ).toBeVisible();
+});
+
+test("mówi, co wybrało AI, i pokazuje AI na liście", async ({ page }) => {
+  // Testowe API nie ma klucza, więc etykiety od AI dopisujemy do jego odpowiedzi.
+  const aiLabels = { category: "płatności", priority: "wysoki", classified_by: "ai" };
+  await page.route("**/api/tickets", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), ...aiLabels } });
+  });
+  await page.route("**/api/tickets?*", async (route) => {
+    const response = await route.fetch();
+    const { items, total } = (await response.json()) as TicketPage;
+    const labeled = items.map((ticket) => ({ ...ticket, ...aiLabels }));
+    await route.fulfill({ response, json: { items: labeled, total } });
+  });
+
+  await addWithoutLabels(page);
+
+  await expect(
+    page.getByText(
+      /^Dodano zgłoszenie nr \d+\. AI wybrało: kategoria płatności, priorytet wysoki\.$/,
+    ),
+  ).toBeVisible();
+  await searchForMarker(page, 1);
+  const row = page.getByRole("row", { name: "Nie działa skaner" });
+  await expect(row.getByRole("cell", { name: "AI", exact: true })).toBeVisible();
+});
+
+test("spóźniona odpowiedź na dodanie nie zamyka innego okna", async ({ page, request }) => {
+  await addTicket(request, { title: "Właśnie czytane" });
+  await searchForMarker(page, 1);
+  let answer = () => {};
+  const waiting = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/tickets", async (route) => {
+    await waiting;
+    await route.continue();
+  });
+
+  await addWithoutLabels(page);
+  await page.getByRole("button", { name: "Zamknij" }).click();
+  await page.getByRole("button", { name: "Właśnie czytane" }).click();
+  answer();
+
+  await expect(page.getByText(/^Dodano zgłoszenie nr \d+\./)).toBeVisible();
+  await expect(page.getByRole("dialog").getByLabel("Tytuł")).toHaveValue("Właśnie czytane");
 });
 
 test("łączy dwa filtry naraz, a Wyczyść je usuwa", async ({ page, request }) => {

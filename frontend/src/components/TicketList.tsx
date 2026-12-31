@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { formatDate } from "../formatDate";
-import type { Ticket } from "../types";
+import { CLASSIFIED_BY_LABELS, type Ticket } from "../types";
 
 const COLUMNS = ["Tytuł", "Klient", "Kategoria", "Priorytet", "Status", "Sklasyfikował", "Data"];
 
@@ -49,7 +49,9 @@ export function TicketList({ tickets, onOpen }: Props) {
             <Cell label="Kategoria">{ticket.category}</Cell>
             <Cell label="Priorytet">{ticket.priority}</Cell>
             <Cell label="Status">{ticket.status}</Cell>
-            <Cell label="Sklasyfikował">{ticket.classified_by}</Cell>
+            <Cell label="Sklasyfikował">
+              {ticket.classified_by && CLASSIFIED_BY_LABELS[ticket.classified_by]}
+            </Cell>
             <td className="col-span-2 text-zinc-600 lg:px-3 lg:py-3 lg:whitespace-nowrap">
               {formatDate(ticket.created_at)}
             </td>
