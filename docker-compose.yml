@@ -18,6 +18,9 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://zgloszenia:${POSTGRES_PASSWORD:-zgloszenia}@db/zgloszenia
+      # Oba ustawienia pochodzą z pliku .env i mogą być puste, opis w .env.example.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
     command: sh -c "python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
     ports:
       - "127.0.0.1:8000:8000"
@@ -61,16 +64,41 @@ services:
       db-test:
         condition: service_healthy
 
-  # Testy w przeglądarce działają na zwykłej aplikacji i sprzątają po sobie.
+  # Testy w przeglądarce mają własne API i stronę. To API celowo nie dostaje klucza OpenRoutera,
+  # więc testy nie pytają prawdziwego modelu nawet wtedy, gdy klucz jest w .env.
+  api-e2e:
+    build: ./backend
+    profiles: [test]
+    environment:
+      DATABASE_URL: postgresql+psycopg://zgloszenia:${POSTGRES_PASSWORD:-zgloszenia}@db/zgloszenia
+    command: sh -c "python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/docs')"
+      start_period: 60s
+      start_interval: 1s
+
+  frontend-e2e:
+    build: ./frontend
+    profiles: [test]
+    environment:
+      API_HOST: api-e2e
+    depends_on:
+      api-e2e:
+        condition: service_healthy
+
+  # Testy używają zwykłej bazy aplikacji i sprzątają po sobie.
   e2e:
     build:
       context: ./frontend
       target: e2e
     profiles: [test]
     environment:
-      BASE_URL: http://frontend
+      BASE_URL: http://frontend-e2e
     depends_on:
-      - frontend
+      - frontend-e2e
 
 volumes:
   db-data:

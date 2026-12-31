@@ -17,5 +17,7 @@ CMD ["npm", "test"]
 
 # Etap końcowy: sam nginx i gotowe pliki, bez Node.js.
 FROM nginx:1.30.9-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Pliki z templates nginx kopiuje przy starcie do conf.d i podstawia w nich zmienne środowiskowe.
+ENV API_HOST=api
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
