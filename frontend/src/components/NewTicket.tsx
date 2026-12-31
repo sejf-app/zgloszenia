@@ -1,5 +1,5 @@
 import { createTicket } from "../api";
-import type { TicketInput } from "../types";
+import type { Ticket, TicketInput } from "../types";
 import { Dialog } from "./Dialog";
 import { TicketForm } from "./TicketForm";
 
@@ -13,6 +13,18 @@ const EMPTY_TICKET: TicketInput = {
   status: "nowe",
 };
 
+/** Komunikat po dodaniu. Kto wybrał etykiety, wiemy z pola classified_by w odpowiedzi API. */
+function addedMessage({ id, category, priority, classified_by }: Ticket): string {
+  const added = `Dodano zgłoszenie nr ${id}.`;
+  if (classified_by === "ai") {
+    return `${added} AI wybrało: kategoria ${category}, priorytet ${priority}.`;
+  }
+  if (classified_by === null) {
+    return `${added} Nie udało się go sklasyfikować, wybierz kategorię i priorytet ręcznie.`;
+  }
+  return added;
+}
+
 interface Props {
   onClose: () => void;
   onDone: (message: string) => void;
@@ -20,13 +32,12 @@ interface Props {
 
 export function NewTicket({ onClose, onDone }: Props) {
   async function save(values: TicketInput) {
-    const ticket = await createTicket(values);
-    onDone(`Dodano zgłoszenie nr ${ticket.id}.`);
+    onDone(addedMessage(await createTicket(values)));
   }
 
   return (
     <Dialog title="Nowe zgłoszenie" onClose={onClose}>
-      <TicketForm initial={EMPTY_TICKET} submitLabel="Dodaj zgłoszenie" onSubmit={save} />
+      <TicketForm initial={EMPTY_TICKET} submitLabel="Dodaj zgłoszenie" isNew onSubmit={save} />
     </Dialog>
   );
 }

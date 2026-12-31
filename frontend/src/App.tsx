@@ -21,8 +21,9 @@ export function App() {
   }
 
   /** Po udanym zapisie lub usunięciu: zamknij okno, powiedz co się stało, odśwież listę. */
-  function finish(text: string) {
-    setOpened(null);
+  function finish(done: Ticket | "new", text: string) {
+    // Dodawanie czeka na AI. Jeśli w tym czasie otwarto inne okno, zostaje ono otwarte.
+    setOpened((current) => (current === done ? null : current));
     setMessage(text);
     refresh();
   }
@@ -72,9 +73,15 @@ export function App() {
         </>
       )}
 
-      {opened === "new" && <NewTicket onClose={() => setOpened(null)} onDone={finish} />}
+      {opened === "new" && (
+        <NewTicket onClose={() => setOpened(null)} onDone={(text) => finish("new", text)} />
+      )}
       {opened !== null && opened !== "new" && (
-        <TicketDetails ticket={opened} onClose={() => setOpened(null)} onDone={finish} />
+        <TicketDetails
+          ticket={opened}
+          onClose={() => setOpened(null)}
+          onDone={(text) => finish(opened, text)}
+        />
       )}
     </main>
   );
