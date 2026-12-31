@@ -1,8 +1,12 @@
-"""Wspólne przygotowanie testów: pusta tabela i klient HTTP przed każdym testem."""
+"""Wspólne przygotowanie testów: pusta tabela, klient HTTP i podstawiony model AI."""
 
+from functools import partial
+
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
+from app import classifier
 from app.db import engine
 from app.main import app
 from app.models import Base
@@ -36,3 +40,21 @@ def add_ticket(client):
         return response.json()
 
     return add
+
+
+@pytest.fixture(autouse=True)
+def no_api_key(monkeypatch):
+    """Bez klucza classify() nie wysyła niczego, więc żaden test nie zapyta prawdziwego modelu."""
+    monkeypatch.setattr(classifier, "OPENROUTER_API_KEY", "")
+
+
+@pytest.fixture
+def fake_model(monkeypatch):
+    """Podstawia model: test podaje funkcję, która dostaje żądanie i zwraca odpowiedź HTTP."""
+
+    def install(handler):
+        fake_client = partial(httpx2.AsyncClient, transport=httpx2.MockTransport(handler))
+        monkeypatch.setattr(httpx2, "AsyncClient", fake_client)
+        monkeypatch.setattr(classifier, "OPENROUTER_API_KEY", "klucz-testowy")
+
+    return install
