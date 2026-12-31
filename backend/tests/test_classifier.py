@@ -39,13 +39,7 @@ def test_good_answer_sets_labels(client, add_ticket, fake_model):
 
 
 def test_request_has_schema_but_no_personal_data(add_ticket, fake_model):
-    requests = []
-
-    def handler(request):
-        requests.append(request)
-        return answer(GOOD)
-
-    fake_model(handler)
+    requests = fake_model(lambda request: answer(GOOD))
     add_ticket(
         title="Tytuł zgłoszenia",
         description="Opis zgłoszenia",
@@ -65,7 +59,7 @@ def test_request_has_schema_but_no_personal_data(add_ticket, fake_model):
     assert schema["strict"] is True
     assert schema["schema"]["properties"]["category"]["enum"] == list(get_args(Category))
     assert schema["schema"]["properties"]["priority"]["enum"] == list(get_args(Priority))
-    assert body["provider"]["require_parameters"] is True
+    assert body["provider"] == {"require_parameters": True, "data_collection": "deny"}
 
     everything_sent = f"{request.url} {request.headers} {json.dumps(body, ensure_ascii=False)}"
     for secret in ["Zenobia", "Sekretna", "adres.prywatny", "example.com"]:
@@ -137,13 +131,7 @@ def test_model_obeying_customer_is_rejected(client, add_ticket, fake_model):
 
 @pytest.mark.parametrize("labels", [{"category": "pytanie"}, {"priority": "niski"}])
 def test_human_label_means_no_model_call(add_ticket, fake_model, labels):
-    calls = []
-
-    def handler(request):
-        calls.append(request)
-        return answer(GOOD)
-
-    fake_model(handler)
+    calls = fake_model(lambda request: answer(GOOD))
 
     ticket = add_ticket(**labels)
 
@@ -154,13 +142,7 @@ def test_human_label_means_no_model_call(add_ticket, fake_model, labels):
 
 def test_update_does_not_call_model(client, add_ticket, fake_model):
     ticket = add_ticket()
-    calls = []
-
-    def handler(request):
-        calls.append(request)
-        return answer(GOOD)
-
-    fake_model(handler)
+    calls = fake_model(lambda request: answer(GOOD))
 
     client.patch(f"/api/tickets/{ticket['id']}", json={"title": "Nowy tytuł"})
 

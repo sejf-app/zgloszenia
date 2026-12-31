@@ -8,7 +8,7 @@ from app.db import engine
 
 
 @pytest.mark.parametrize("column", ["category", "priority", "status", "classified_by"])
-def test_check_rejects_unknown_value(client, add_ticket, column):
+def test_check_rejects_unknown_value(add_ticket, column):
     add_ticket()
 
     with engine.connect() as connection, pytest.raises(IntegrityError, match=f"ck_{column}"):

@@ -1,4 +1,4 @@
-"""Skrypt porównujący etykiety, także na podstawionym modelu."""
+"""Skrypt porównujący AI z etykietami wzorcowymi, także na podstawionym modelu."""
 
 import json
 from collections import Counter
@@ -31,7 +31,7 @@ def test_report_counts_matches_mistakes_and_cost(fake_model, capsys):
     evaluate()
 
     report = capsys.readouterr().out
-    assert "Zgodność kategorii z etykietami: 8/40" in report
-    assert f"Zgodność priorytetu z etykietami: {normal}/40" in report
+    assert "Zgodność kategorii z etykietami wzorcowymi: 8/40" in report
+    assert f"Zgodność priorytetu z etykietami wzorcowymi: {normal}/40" in report
     assert "Koszt: 0.03900 USD" in report
     assert f"{tickets[-1]['title']}: brak etykiet (HTTPStatusError)" in report

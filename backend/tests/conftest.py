@@ -50,11 +50,21 @@ def no_api_key(monkeypatch):
 
 @pytest.fixture
 def fake_model(monkeypatch):
-    """Podstawia model: test podaje funkcję, która dostaje żądanie i zwraca odpowiedź HTTP."""
+    """Podstawia model: test podaje funkcję, która dostaje żądanie i zwraca odpowiedź HTTP.
+
+    Zwraca listę, do której trafiają wysłane żądania.
+    """
 
     def install(handler):
-        fake_client = partial(httpx2.AsyncClient, transport=httpx2.MockTransport(handler))
+        requests = []
+
+        def record(request):
+            requests.append(request)
+            return handler(request)
+
+        fake_client = partial(httpx2.AsyncClient, transport=httpx2.MockTransport(record))
         monkeypatch.setattr(httpx2, "AsyncClient", fake_client)
         monkeypatch.setattr(classifier, "OPENROUTER_API_KEY", "klucz-testowy")
+        return requests
 
     return install

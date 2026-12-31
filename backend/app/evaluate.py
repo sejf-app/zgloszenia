@@ -1,5 +1,7 @@
-"""Porównuje etykiety od AI z etykietami człowieka. Uruchomienie: python -m app.evaluate
+"""Porównuje etykiety od AI z etykietami wzorcowymi. Uruchomienie: python -m app.evaluate
 
+Etykiety wzorcowe z tickets.jsonl też napisał model AI, a nie człowiek. Wynik mówi więc,
+jak często dwa modele się zgadzają, a nie jak często mają rację.
 Pyta prawdziwy model, więc wymaga klucza i kosztuje. Nie używa bazy.
 """
 
@@ -51,12 +53,12 @@ def evaluate() -> None:
         for name in ("category", "priority"):
             expected, received = ticket[name], getattr(labels, name)
             if expected != received:
-                mistakes.append(f"{ticket['title']}: człowiek {expected}, AI {received}")
+                mistakes.append(f"{ticket['title']}: wzorzec {expected}, AI {received}")
 
     total = len(tickets)
     print(f"Model: {OPENROUTER_MODEL}")
-    print(f"Zgodność kategorii z etykietami: {same_category}/{total}")
-    print(f"Zgodność priorytetu z etykietami: {same_priority}/{total}")
+    print(f"Zgodność kategorii z etykietami wzorcowymi: {same_category}/{total}")
+    print(f"Zgodność priorytetu z etykietami wzorcowymi: {same_priority}/{total}")
     print(f"Czas: średnio {sum(times) / total:.1f} s, najdłużej {max(times):.1f} s")
     print(f"Koszt: {cost:.5f} USD za {total} zgłoszeń")
     print("Pomyłki:")

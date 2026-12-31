@@ -6,7 +6,7 @@ from typing import Literal, get_args
 from sqlalchemy import DateTime, Enum, String, Text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-# Jedno źródło dozwolonych wartości: korzysta z nich i Pydantic, i CHECK w bazie.
+# Jedno źródło dozwolonych wartości dla backendu: Pydantic, CHECK w bazie i schemat dla AI.
 Category = Literal["awaria", "pytanie", "płatności", "reklamacja", "propozycja"]
 Priority = Literal["niski", "normalny", "wysoki"]
 Status = Literal["nowe", "w toku", "zamknięte"]
