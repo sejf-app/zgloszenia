@@ -2,10 +2,9 @@
 
 Mała aplikacja lokalna do rejestrowania zgłoszeń klientów: strona (React), API (FastAPI)
 i baza PostgreSQL ze 150 przykładowymi zgłoszeniami. Wszystkie dane są fikcyjne.
-Kategorię i priorytet nowego zgłoszenia może dobrać model AI, jeśli podasz klucz do OpenRoutera.
+Kategorię i priorytet nowego zgłoszenia może dobrać model AI. Projekt powstał z pomocą Claude Code.
 
-Aplikacja celowo nie ma logowania ani HTTPS: działa tylko na Twoim komputerze
-i wystawia porty wyłącznie na 127.0.0.1.
+![Lista zgłoszeń z filtrami](docs/lista.png)
 
 ## Uruchomienie
 
@@ -18,23 +17,19 @@ docker compose up --build
 - Strona: http://localhost:8080
 - Dokumentacja i ręczne próbowanie API: http://localhost:8000/docs
 
-Przykładowe dane ładują się tylko wtedy, gdy tabela jest pusta. Powrót do stanu początkowego
-(kasuje wszystkie zgłoszenia z lokalnej bazy):
+Przykładowe dane ładują się tylko do pustej tabeli. Powrót do stanu początkowego (kasuje wszystkie
+zgłoszenia z lokalnej bazy):
 
 ```bash
 docker compose down --volumes
 ```
-
-Tabela powstaje przy starcie na podstawie modeli, bez migracji. Po zmianie kolumn w `models.py`
-trzeba więc skasować bazę powyższym poleceniem.
 
 ## Klasyfikacja przez AI
 
 Klucz jest opcjonalny. Bez niego wszystko działa, a kategorię i priorytet wybiera człowiek.
 
 1. Załóż klucz na https://openrouter.ai/settings/keys.
-2. Skopiuj plik z ustawieniami i wpisz klucz w `OPENROUTER_API_KEY`. Pliku `.env` nie ma
-   w repozytorium.
+2. Skopiuj plik z ustawieniami i wpisz klucz w `OPENROUTER_API_KEY`:
 
    ```bash
    cp .env.example .env
@@ -42,66 +37,36 @@ Klucz jest opcjonalny. Bez niego wszystko działa, a kategorię i priorytet wybi
 
 3. Uruchom aplikację ponownie poleceniem `docker compose up --build`.
 
-**Kiedy pytamy model.** Tylko przy dodawaniu zgłoszenia, w którym i kategoria, i priorytet są puste.
-Edycja nigdy nie pyta modelu.
+**Kiedy pytamy model.** Tylko przy dodawaniu zgłoszenia, gdy i kategoria, i priorytet są puste.
 
 **Co wysyłamy.** Tytuł, opis i stałą instrukcję z `backend/app/classifier.py`. Imienia, nazwiska
-i e-maila z formularza nie wysyłamy. Jeśli klient sam wpisze takie dane w tytule lub opisie, trafią
+i e-maila z formularza nie wysyłamy, ale jeśli klient wpisze takie dane w tytule lub opisie, trafią
 do modelu razem z tekstem. Zapytania idą tylko do dostawców, którzy według OpenRoutera nie zbierają
 ich treści.
 
-**Co przy awarii.** Zgłoszenie jest zapisywane w bazie, zanim zapytamy model. Gdy brakuje klucza,
-model nie odpowie w 10 sekund, zwróci błąd albo wartość spoza listy, zgłoszenie zostaje bez kategorii
-i priorytetu, a strona prosi o ręczny wybór. Rodzaj błędu, bez treści zgłoszenia, jest w logach:
+**Co przy awarii.** Gdy brakuje klucza, model nie odpowie w 10 sekund, zwróci błąd albo wartość spoza
+listy, zgłoszenie zostaje zapisane bez etykiet, a strona prosi o ręczny wybór. Rodzaj błędu, bez
+treści zgłoszenia, pokazuje `docker compose logs api`.
 
-```bash
-docker compose logs api
-```
+### Porównanie modeli
 
-Jeśli podczas czekania na model ktoś sam wpisze kategorię lub priorytet, jego wybór zostaje.
+Każdy model dwa razy dostał te same 40 zgłoszeń, po 8 z każdej kategorii (grudzień 2026).
 
-**Porównanie z etykietami człowieka.** Skrypt pyta prawdziwy model o 40 przykładowych zgłoszeń
-i wypisuje zgodność z etykietami, pomyłki, czas i koszt. Inny model podasz w `-e`.
+| | openai/gpt-6-luna (domyślny) | anthropic/claude-haiku-5.5 |
+| --- | --- | --- |
+| Zgodność kategorii | 38 i 37 z 40 | 37 i 38 z 40 |
+| Zgodność priorytetu | 28 i 29 z 40 | 29 i 30 z 40 |
+| Średni czas | 1,2 i 1,0 s | 1,4 i 1,1 s |
+| Koszt 40 zgłoszeń | 0,0027 i 0,0026 USD | 0,0047 i 0,0046 USD |
+
+To zgodność z etykietami wzorcowymi, a nie trafność. Etykiety w `backend/data/tickets.jsonl` napisał
+model AI, nie człowiek, choć w danych mają `classified_by` równe `człowiek`. Instrukcja dla modelu
+powstała po obejrzeniu części tych danych, więc wyniki mogą być zawyżone.
+
+Powtórzenie pomiaru pyta prawdziwy model i wymaga klucza:
 
 ```bash
 docker compose run --build --rm --no-deps -e OPENROUTER_MODEL=openai/gpt-6-luna api python -m app.evaluate
-```
-
-## Testy
-
-Żaden test nie pyta prawdziwego modelu, także wtedy, gdy klucz jest w `.env`.
-
-Testy API działają na osobnej bazie PostgreSQL trzymanej w pamięci, nie dotykają danych aplikacji.
-
-```bash
-docker compose run --build --rm test
-```
-
-Testy w przeglądarce (Playwright) mają własną kopię API i strony, bez klucza do modelu, ale używają
-bazy aplikacji. Każdy test usuwa zgłoszenia, które dodał. Pierwsze uruchomienie pobiera duży obraz z przeglądarką.
-
-```bash
-docker compose run --build --rm e2e
-```
-
-Kontrola stylu i typów:
-
-```bash
-docker compose run --build --rm --no-deps test ruff check .
-```
-
-```bash
-docker compose run --build --rm --no-deps e2e npm run lint
-```
-
-```bash
-docker compose run --build --rm --no-deps e2e npm run typecheck
-```
-
-Zatrzymanie wszystkiego razem z bazą testową:
-
-```bash
-docker compose --profile test down
 ```
 
 ## API
@@ -114,13 +79,168 @@ docker compose --profile test down
 | PATCH | `/api/tickets/{id}` | zmiana wybranych pól |
 | DELETE | `/api/tickets/{id}` | usunięcie |
 
-Parametry listy: `search`, `category`, `status`, `priority`, `limit` (domyślnie 20, najwyżej 100)
-i `offset`. `category=brak` zwraca zgłoszenia bez kategorii.
+Dwa najważniejsze są opisane niżej, wszystkie w `/docs`. Odpowiedzi w przykładach są prawdziwe,
+dodane zostały tylko odstępy.
+
+### GET /api/tickets
+
+Zwraca zgłoszenia od najnowszych. Wszystkie parametry są opcjonalne i można je łączyć.
+
+| Parametr | Wartość |
+| --- | --- |
+| `search` | tekst szukany w tytule i opisie, wielkość liter nie ma znaczenia |
+| `category` | `awaria`, `pytanie`, `płatności`, `reklamacja`, `propozycja` albo `brak` (bez kategorii) |
+| `status` | `nowe`, `w toku`, `zamknięte` |
+| `priority` | `niski`, `normalny`, `wysoki` |
+| `limit` | ile zwrócić, od 1 do 100, domyślnie 20 |
+| `offset` | ile pominąć, domyślnie 0 |
+
+```bash
+curl "http://localhost:8000/api/tickets?category=awaria&search=bateria&limit=1"
+```
+
+```json
+{
+  "items": [
+    {
+      "id": 53,
+      "title": "Bateria roweru elektrycznego mocno się nagrzewa",
+      "description": "Podczas ładowania obudowa robi się tak gorąca, że nie da się jej dotknąć. Przerwałem ładowanie i wyniosłem baterię na balkon. Proszę o szybką odpowiedź, co z nią zrobić.",
+      "customer_name": "Hubert Sikora",
+      "customer_email": "hubertsik83@example.com",
+      "category": "awaria",
+      "priority": "wysoki",
+      "status": "zamknięte",
+      "classified_by": "człowiek",
+      "created_at": "2026-11-06T08:16:22Z",
+      "updated_at": "2026-11-10T07:37:51Z"
+    }
+  ],
+  "total": 1
+}
+```
+
+`total` to liczba wszystkich pasujących zgłoszeń, także tych spoza zwróconej strony.
+
+| Kod | Znaczenie |
+| --- | --- |
+| 200 | lista, także pusta |
+| 422 | zły parametr, np. nieznana kategoria albo `limit` większy niż 100 |
+
+### POST /api/tickets
+
+| Pole | Wymagane | Wartość |
+| --- | --- | --- |
+| `title` | tak | 1–200 znaków |
+| `description` | tak | 1–5000 znaków |
+| `customer_name` | tak | 1–200 znaków |
+| `customer_email` | tak | adres e-mail, do 254 znaków |
+| `category`, `priority` | nie | jak w filtrach; gdy oba są puste, dobiera je AI |
+| `status` | nie | domyślnie `nowe` |
+
+```bash
+curl http://localhost:8000/api/tickets \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Czajnik nie wyłącza się po zagotowaniu",
+    "description": "Woda wrze, a czajnik grzeje dalej. Muszę wyciągać wtyczkę.",
+    "customer_name": "Anna Testowa",
+    "customer_email": "anna.testowa@example.com"
+  }'
+```
+
+```json
+{
+  "id": 151,
+  "title": "Czajnik nie wyłącza się po zagotowaniu",
+  "description": "Woda wrze, a czajnik grzeje dalej. Muszę wyciągać wtyczkę.",
+  "customer_name": "Anna Testowa",
+  "customer_email": "anna.testowa@example.com",
+  "category": "awaria",
+  "priority": "wysoki",
+  "status": "nowe",
+  "classified_by": "ai",
+  "created_at": "2026-12-31T01:31:08.737501Z",
+  "updated_at": "2026-12-31T01:31:11.812871Z"
+}
+```
+
+Bez klucza `category`, `priority` i `classified_by` mają wartość `null`.
+
+| Kod | Znaczenie |
+| --- | --- |
+| 201 | zgłoszenie zapisane, także wtedy, gdy AI zawiodło |
+| 404 | ktoś usunął zgłoszenie, zanim model odpowiedział |
+| 422 | złe dane; `detail` wymienia pola z błędami |
+| 500 | tylko przy uszkodzonym Unicode, patrz [Znane ograniczenia](#znane-ograniczenia) |
+
+## Decyzje
+
+- **Filtrowanie w bazie.** Szukanie, filtry i stronicowanie robi SQL, więc API nie wczytuje całej
+  tabeli. `total` liczy drugie zapytanie z tymi samymi filtrami.
+- **Zapis przed AI.** Zgłoszenie jest w bazie, zanim zapytamy model, więc awaria AI go nie zgubi.
+  Etykiety zapisujemy tylko wtedy, gdy oba pola nadal są puste, żeby nie nadpisać człowieka.
+- **Sprawdzanie odpowiedzi modelu.** Model dostaje schemat z dozwolonymi wartościami, ale nie każdy
+  dostawca pilnuje go dokładnie, a klient może wpisać w opis polecenie dla modelu. Dlatego odpowiedź
+  sprawdza jeszcze Pydantic.
+- **Brak migracji.** Tabela powstaje przy starcie z `models.py`. Po zmianie kolumn trzeba skasować
+  lokalną bazę, co przy przykładowych danych nic nie kosztuje.
+- **Dane startowe w JSONL i skrypcie.** Jedno zgłoszenie w wierszu łatwo przeczytać i porównać
+  w Git, a `seed.py` ładuje je tylko do pustej tabeli, więc restart niczego nie dubluje.
+
+## Świadomie pominięte
+
+- **Logowanie i uprawnienia.** Potrzebne, gdy z aplikacji korzysta więcej niż jedna osoba albo trafiają
+  do niej prawdziwe dane klientów. Teraz porty są dostępne tylko z Twojego komputera (127.0.0.1).
+- **HTTPS.** Potrzebny, gdy aplikacja jest dostępna przez sieć.
+- **Migracje.** Potrzebne, gdy w bazie są dane, których nie wolno skasować przy zmianie kolumn.
+- **Kolejka do AI.** Potrzebna, gdy zgłoszeń przychodzi wiele naraz, użytkownik nie może czekać
+  na model albo nieudane próby trzeba ponawiać.
+
+## Znane ograniczenia
+
+- Uszkodzony Unicode w treści zgłoszenia (np. `"\ud800"`) daje przy dodawaniu i edycji błąd 500
+  zamiast 422.
+- Testy w przeglądarce działają tylko w Chromium.
+- Filtry i numer strony znikają po odświeżeniu, bo nie ma ich w adresie.
+
+## Testy
+
+Żaden test nie pyta prawdziwego modelu, także wtedy, gdy klucz jest w `.env`.
+
+Testy API działają na osobnej bazie trzymanej w pamięci:
+
+```bash
+docker compose run --build --rm test
+```
+
+Testy w przeglądarce (Playwright) mają własną kopię API i strony, ale używają bazy aplikacji i usuwają
+z niej zgłoszenia, które dodały. Pierwsze uruchomienie pobiera duży obraz z przeglądarką.
+
+```bash
+docker compose run --build --rm e2e
+```
+
+Kontrola stylu i typów:
+
+```bash
+docker compose run --build --rm --no-deps test ruff check .
+```
+
+```bash
+docker compose run --build --rm --no-deps e2e sh -c "npm run lint && npm run typecheck"
+```
+
+Zatrzymanie wszystkiego razem z usługami testowymi:
+
+```bash
+docker compose --profile test down
+```
 
 ## Struktura
 
 ```
-backend/app/      kod API
+backend/app/      kod API, klasyfikator i skrypty
 backend/data/     przykładowe zgłoszenia
 backend/tests/    testy API
 frontend/src/     kod strony
