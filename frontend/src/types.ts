@@ -39,7 +39,7 @@ export interface TicketPage {
 }
 
 /** Jak pokazać pole classified_by na stronie. */
-export const CLASSIFIED_BY_LABELS = { ai: "AI", człowiek: "człowiek" } as const;
+export const CLASSIFIED_BY_LABELS = { ai: "AI", człowiek: "pracownik" } as const;
 
 /** Co pokazać na liście. Pusty tekst oznacza brak filtra. */
 export interface TicketQuery {
