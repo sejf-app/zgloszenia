@@ -15,13 +15,17 @@ from app.config import OPENROUTER_API_KEY, OPENROUTER_MODEL
 from app.models import Category
 from app.seed import DATA_FILE
 
-PER_CATEGORY = 8  # razy pięć kategorii daje 40 zgłoszeń
+PER_CATEGORY = 8  # razy pięć kategorii daje 40 zgłoszeń, kategorii „inne” wśród nich nie ma
 
 
 def pick_tickets() -> list[dict]:
-    """Pierwsze zgłoszenia z pliku, po tyle samo z każdej kategorii."""
+    """Pierwsze zgłoszenia z pliku, po tyle samo z każdej kategorii.
+
+    Tylko z etykietami wzorcowymi: porównanie AI z etykietami od AI nic by nie mówiło.
+    """
     with DATA_FILE.open(encoding="utf-8") as file:
         tickets = [json.loads(line) for line in file]
+    tickets = [ticket for ticket in tickets if ticket["classified_by"] == "człowiek"]
     picked = []
     for category in get_args(Category):
         picked += [ticket for ticket in tickets if ticket["category"] == category][:PER_CATEGORY]

@@ -7,6 +7,7 @@ const CATEGORY_COLORS: Record<Category, string> = {
   płatności: "text-emerald-800",
   reklamacja: "text-amber-800",
   propozycja: "text-violet-800",
+  inne: "text-slate-700",
 };
 
 /** Etykieta kategorii. Linia przerywana: nadało ją AI. Linia ciągła: nadał ją pracownik. */

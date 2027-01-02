@@ -20,11 +20,10 @@ kategorię lub priorytet, ramka robi się ciągła. To samo jest słowami w kolu
 
 Skąd są etykiety w przykładowych danych:
 
-- 30 zgłoszeń z `classified_by` równym `ai` ma prawdziwe odpowiedzi modelu `openai/gpt-6-luna`.
+- 40 zgłoszeń z `classified_by` równym `ai` ma prawdziwe odpowiedzi modelu `openai/gpt-6-luna`.
   Pobrała je funkcja `classify`, ta sama, której używa aplikacja, i nikt ich nie poprawiał.
 - 110 zgłoszeń z `classified_by` równym `człowiek` ma etykiety, które napisała AI jako przykład pracy
   człowieka.
-- 10 zgłoszeń nie ma etykiet.
 
 ## Uruchomienie
 
@@ -62,6 +61,10 @@ w skrzynce.
 **Kiedy pytamy model.** Tylko przy dodawaniu zgłoszenia, gdy i kategoria, i priorytet są puste.
 Formularz dla klientów nie ma tych pól, więc pytamy przy każdym zgłoszeniu z tej strony.
 
+**Kilka spraw albo nic nie pasuje.** Gdy zgłoszenie dotyczy kilku spraw, model ma wybrać
+pilniejszą. Kategorię „inne” ma wybrać tylko wtedy, gdy żadna inna nie pasuje albo nie wiadomo,
+o co chodzi.
+
 **Co wysyłamy.** Tytuł, opis i stałą instrukcję z `backend/app/classifier.py`. Imienia, nazwiska
 i e-maila z formularza nie wysyłamy, ale jeśli klient wpisze takie dane w tytule lub opisie, trafią
 do modelu razem z tekstem. Zapytania idą tylko do dostawców, którzy według OpenRoutera nie zbierają
@@ -74,19 +77,20 @@ listy, zgłoszenie zostaje zapisane bez etykiet. Klient i tak dostaje numer, a w
 
 ### Porównanie modeli
 
-Każdy model dwa razy dostał te same 40 zgłoszeń, po 8 z każdej kategorii (grudzień 2026).
+Każdy model dwa razy dostał te same 40 zgłoszeń, po 8 z każdej kategorii oprócz „inne”, której w tej
+czterdziestce nie ma (styczeń 2027).
 
 | | openai/gpt-6-luna (domyślny) | anthropic/claude-haiku-5.5 |
 | --- | --- | --- |
-| Zgodność kategorii | 38 i 37 z 40 | 37 i 38 z 40 |
-| Zgodność priorytetu | 28 i 29 z 40 | 29 i 30 z 40 |
-| Średni czas | 1,2 i 1,0 s | 1,4 i 1,1 s |
-| Koszt 40 zgłoszeń | 0,0027 i 0,0026 USD | 0,0047 i 0,0046 USD |
+| Zgodność kategorii | 37 i 36 z 40 | 37 i 37 z 40 |
+| Zgodność priorytetu | 29 i 29 z 40 | 29 i 30 z 40 |
+| Średni czas | 1,0 i 1,2 s | 1,0 i 0,9 s |
+| Koszt 40 zgłoszeń | 0,0030 i 0,0031 USD | 0,0050 i 0,0050 USD |
 
 To zgodność z etykietami wzorcowymi, a nie trafność. Etykiety tych 40 zgłoszeń napisała AI jako
-przykład pracy człowieka, choć w danych mają `classified_by` równe `człowiek`. Nie ma wśród nich
-30 zgłoszeń z odpowiedziami modelu. Instrukcja dla modelu powstała po obejrzeniu części danych, więc
-wyniki mogą być zawyżone.
+przykład pracy człowieka, choć w danych mają `classified_by` równe `człowiek`. Zgłoszeń
+z `classified_by` równym `ai` porównanie nie używa. Instrukcja dla modelu powstała po obejrzeniu
+części danych, więc wyniki mogą być zawyżone.
 
 Powtórzenie pomiaru pyta prawdziwy model i wymaga klucza:
 
@@ -114,7 +118,7 @@ Zwraca zgłoszenia od najnowszych. Wszystkie parametry są opcjonalne i można j
 | Parametr | Wartość |
 | --- | --- |
 | `search` | tekst szukany w tytule i opisie, wielkość liter nie ma znaczenia |
-| `category` | `awaria`, `pytanie`, `płatności`, `reklamacja`, `propozycja` albo `brak` (bez kategorii) |
+| `category` | `awaria`, `pytanie`, `płatności`, `reklamacja`, `propozycja`, `inne` albo `brak` (bez kategorii) |
 | `status` | `nowe`, `w toku`, `zamknięte` |
 | `priority` | `niski`, `normalny`, `wysoki` |
 | `limit` | ile zwrócić, od 1 do 100, domyślnie 20 |
