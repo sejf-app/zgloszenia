@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import { ApiError, deleteTicket, updateTicket } from "../api";
 import { formatDate } from "../formatDate";
-import { CLASSIFIED_BY_LABELS, type Ticket, type TicketInput } from "../types";
+import type { Ticket, TicketInput } from "../types";
 import { Dialog } from "./Dialog";
+import { ClassifiedByLabel } from "./marks";
 import { TicketForm } from "./TicketForm";
 
 /** Tylko te pola, których wartość różni się od zapisanej. */
@@ -60,8 +61,10 @@ export function TicketDetails({ ticket, onClose, onDone }: Props) {
         <dd>{formatDate(ticket.created_at)}</dd>
         <dt className="text-slate-600">Ostatnia zmiana</dt>
         <dd>{formatDate(ticket.updated_at)}</dd>
-        <dt className="text-slate-600">Etykiety wybrał</dt>
-        <dd>{ticket.classified_by ? CLASSIFIED_BY_LABELS[ticket.classified_by] : "brak"}</dd>
+        <dt className="text-slate-600">Kategorię nadał</dt>
+        <dd>
+          <ClassifiedByLabel ticket={ticket} />
+        </dd>
       </dl>
 
       <TicketForm initial={initial} onSubmit={save} />

@@ -89,9 +89,10 @@ test("formularz pokazuje błąd przy polu i nie kasuje tekstu", async ({ page })
   consoleErrors = [];
 });
 
-test("lista mówi, czy etykiety wybrało AI, czy człowiek", async ({ page, request }) => {
-  await addTicket(request, { title: "Od człowieka", category: "awaria" });
+test("lista i szczegóły mówią, kto nadał kategorię", async ({ page, request }) => {
+  await addTicket(request, { title: "Od pracownika", category: "awaria" });
   await addTicket(request, { title: "Od AI", category: "płatności" });
+  await addTicket(request, { title: "Bez etykiet" });
   // Testowe API nie ma klucza, więc podpis AI dopisujemy do jego odpowiedzi.
   await page.route("**/api/tickets?*", async (route) => {
     const response = await route.fetch();
@@ -101,12 +102,18 @@ test("lista mówi, czy etykiety wybrało AI, czy człowiek", async ({ page, requ
     );
     await route.fulfill({ response, json: { items: signed, total } });
   });
-  await searchForMarker(page, 2);
+  await searchForMarker(page, 3);
 
+  await expect(page.getByRole("columnheader", { name: "Kategorię nadał" })).toBeVisible();
   const cell = (title: string, name: string) =>
     page.getByRole("row", { name: title }).getByRole("cell", { name, exact: true });
   await expect(cell("Od AI", "AI")).toBeVisible();
-  await expect(cell("Od człowieka", "człowiek")).toBeVisible();
+  await expect(cell("Od pracownika", "pracownik")).toBeVisible();
+  await expect(cell("Bez etykiet", "jeszcze nikt")).toBeVisible();
+
+  await page.getByRole("button", { name: "Od pracownika" }).click();
+  const details = page.getByRole("dialog").getByRole("definition");
+  await expect(details.filter({ hasText: /^pracownik$/ })).toBeVisible();
 });
 
 test("po powrocie na kartę skrzynka pokazuje nowe zgłoszenia", async ({ page, request }) => {

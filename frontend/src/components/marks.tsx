@@ -1,4 +1,4 @@
-import type { Category, Priority, Status, Ticket } from "../types";
+import { type Category, CLASSIFIED_BY_LABELS, type Priority, type Status, type Ticket } from "../types";
 
 /** Każda kategoria ma swój kolor, ale zawsze widać też jej nazwę. */
 const CATEGORY_COLORS: Record<Category, string> = {
@@ -9,7 +9,7 @@ const CATEGORY_COLORS: Record<Category, string> = {
   propozycja: "text-violet-800",
 };
 
-/** Etykieta kategorii. Linia przerywana: wybrało AI. Linia ciągła: wybrał człowiek. */
+/** Etykieta kategorii. Linia przerywana: nadało ją AI. Linia ciągła: nadał ją pracownik. */
 export function CategoryLabel({ ticket }: { ticket: Ticket }) {
   if (!ticket.category) return <span className="text-slate-600">bez kategorii</span>;
   const border = ticket.classified_by === "ai" ? "border-dashed" : "border-solid";
@@ -20,6 +20,12 @@ export function CategoryLabel({ ticket }: { ticket: Ticket }) {
       {ticket.category}
     </span>
   );
+}
+
+/** Kto nadał kategorię: to samo, co mówi ramka, ale słowami. */
+export function ClassifiedByLabel({ ticket }: { ticket: Ticket }) {
+  if (!ticket.classified_by) return <span className="text-slate-600">jeszcze nikt</span>;
+  return CLASSIFIED_BY_LABELS[ticket.classified_by];
 }
 
 const PRIORITY_LEVEL: Record<Priority, number> = { niski: 1, normalny: 2, wysoki: 3 };

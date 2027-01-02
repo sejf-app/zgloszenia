@@ -14,8 +14,17 @@ Nowe przychodzą tylko z formularza albo przez API.
 
 ![Skrzynka zgłoszeń z filtrami](docs/lista.png)
 
-Ramka wokół kategorii mówi, kto wybrał etykiety: przerywana to AI, ciągła to człowiek. Gdy pracownik
-zmieni kategorię lub priorytet, ramka robi się ciągła. To samo jest słowami w kolumnie „Wybrał”.
+Ramka wokół kategorii mówi, kto ją nadał: przerywana to AI, ciągła to pracownik. Gdy pracownik zmieni
+kategorię lub priorytet, ramka robi się ciągła. To samo jest słowami w kolumnie „Kategorię nadał”:
+„AI”, „pracownik” albo „jeszcze nikt”, gdy etykiet nie ma. W API i bazie pracownik to `człowiek`.
+
+Skąd są etykiety w przykładowych danych:
+
+- 30 zgłoszeń z `classified_by` równym `ai` ma prawdziwe odpowiedzi modelu `openai/gpt-6-luna`.
+  Pobrała je funkcja `classify`, ta sama, której używa aplikacja, i nikt ich nie poprawiał.
+- 110 zgłoszeń z `classified_by` równym `człowiek` ma etykiety, które napisała AI jako przykład pracy
+  człowieka.
+- 10 zgłoszeń nie ma etykiet.
 
 ## Uruchomienie
 
@@ -74,9 +83,10 @@ Każdy model dwa razy dostał te same 40 zgłoszeń, po 8 z każdej kategorii (g
 | Średni czas | 1,2 i 1,0 s | 1,4 i 1,1 s |
 | Koszt 40 zgłoszeń | 0,0027 i 0,0026 USD | 0,0047 i 0,0046 USD |
 
-To zgodność z etykietami wzorcowymi, a nie trafność. Etykiety w `backend/data/tickets.jsonl` napisał
-model AI, nie człowiek, choć w danych mają `classified_by` równe `człowiek`. Instrukcja dla modelu
-powstała po obejrzeniu części tych danych, więc wyniki mogą być zawyżone.
+To zgodność z etykietami wzorcowymi, a nie trafność. Etykiety tych 40 zgłoszeń napisała AI jako
+przykład pracy człowieka, choć w danych mają `classified_by` równe `człowiek`. Nie ma wśród nich
+30 zgłoszeń z odpowiedziami modelu. Instrukcja dla modelu powstała po obejrzeniu części danych, więc
+wyniki mogą być zawyżone.
 
 Powtórzenie pomiaru pyta prawdziwy model i wymaga klucza:
 
