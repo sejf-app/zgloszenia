@@ -1,6 +1,13 @@
 /** Kształt danych z API. Dozwolone wartości są takie same jak w backend/app/models.py. */
 
-export const CATEGORIES = ["awaria", "pytanie", "płatności", "reklamacja", "propozycja"] as const;
+export const CATEGORIES = [
+  "awaria",
+  "pytanie",
+  "płatności",
+  "reklamacja",
+  "propozycja",
+  "inne",
+] as const;
 export const PRIORITIES = ["niski", "normalny", "wysoki"] as const;
 export const STATUSES = ["nowe", "w toku", "zamknięte"] as const;
 

@@ -7,7 +7,7 @@ from sqlalchemy import DateTime, Enum, String, Text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Jedno źródło dozwolonych wartości dla backendu: Pydantic, CHECK w bazie i schemat dla AI.
-Category = Literal["awaria", "pytanie", "płatności", "reklamacja", "propozycja"]
+Category = Literal["awaria", "pytanie", "płatności", "reklamacja", "propozycja", "inne"]
 Priority = Literal["niski", "normalny", "wysoki"]
 Status = Literal["nowe", "w toku", "zamknięte"]
 ClassifiedBy = Literal["ai", "człowiek"]

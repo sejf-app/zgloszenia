@@ -29,12 +29,13 @@ def assert_saved_without_labels(client, ticket):
     assert (saved["category"], saved["priority"], saved["classified_by"]) == (None, None, None)
 
 
-def test_good_answer_sets_labels(client, add_ticket, fake_model):
-    fake_model(lambda request: answer(GOOD))
+@pytest.mark.parametrize("labels", [GOOD, {"category": "inne", "priority": "niski"}])
+def test_good_answer_sets_labels(client, add_ticket, fake_model, labels):
+    fake_model(lambda request: answer(labels))
 
     ticket = add_ticket()
 
-    assert ticket.items() >= (GOOD | {"classified_by": "ai"}).items()
+    assert ticket.items() >= (labels | {"classified_by": "ai"}).items()
     assert client.get(f"/api/tickets/{ticket['id']}").json() == ticket
 
 
